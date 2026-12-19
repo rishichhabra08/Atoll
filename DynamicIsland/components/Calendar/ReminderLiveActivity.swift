@@ -59,8 +59,8 @@ struct ReminderLiveActivity: View {
                 }
 
             Rectangle()
-                .fill(.black)
-                .frame(width: vm.closedNotchSize.width, height: notchContentHeight)
+                .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
+                .frame(width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen), height: notchContentHeight)
 
             Color.clear
                 .frame(width: rightWingWidth(for: reminder, now: now), height: notchContentHeight)

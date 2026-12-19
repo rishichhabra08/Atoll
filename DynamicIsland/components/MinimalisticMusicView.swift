@@ -36,7 +36,7 @@ struct MinimalisticMusicView: View {
 
                 // Middle: Song Title, Artist and Lyrics (lyrics shown under artist when enabled)
                 Rectangle()
-                    .fill(.black)
+                    .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
                     .overlay(
                         GeometryReader { geo in
                             VStack(alignment: .center, spacing: 2) {
@@ -72,7 +72,7 @@ struct MinimalisticMusicView: View {
                             .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
                         }
                     )
-                    .frame(width: vm.closedNotchSize.width)
+                    .frame(width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen))
 
                 // Right: Music Visualizer
                 visualizerView

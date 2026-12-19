@@ -527,7 +527,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ),
            let connectivitySize = NetworkConnectivityHUDMetrics.size(
                for: networkConnectivityManager.hudState,
-               closedNotchSize: vm.closedNotchSize,
+               closedNotchSize: CGSize(
+                   width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen),
+                   height: vm.closedNotchSize.height
+               ),
                effectiveClosedNotchHeight: vm.effectiveClosedNotchHeight
            ) {
             return addShadowPadding(
@@ -570,7 +573,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if let recordingHUDSize = recordingHUDLayoutForSizing().size(
-            closedNotchSize: vm.closedNotchSize,
+            closedNotchSize: CGSize(
+                width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen),
+                height: vm.closedNotchSize.height
+            ),
             effectiveClosedNotchHeight: vm.effectiveClosedNotchHeight
         ) {
             return addShadowPadding(to: withClosedHUDAllowance(recordingHUDSize), isMinimalistic: Defaults[.enableMinimalisticUI])
@@ -585,7 +591,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             let batteryModel = BatteryStatusViewModel.shared
             if let kind = batteryModel.activeTemporaryHUDKind {
                 let closedNotchHeight = vm.effectiveClosedNotchHeight
-                let closedNotchWidth = vm.closedNotchSize.width
+                let closedNotchWidth = closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen)
                 
                 let style: BatteryNotificationStyle = {
                     switch kind {

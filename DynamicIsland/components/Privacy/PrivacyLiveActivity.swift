@@ -62,10 +62,18 @@ struct PrivacyLiveActivity: View {
                 }
                 .frame(width: isExpanded && (recordingManager.isRecording || bothIndicatorsActive) ? max(0, vm.effectiveClosedNotchHeight - (isHovering ? 0 : 12) + gestureProgress / 2 + 20) : 0, height: vm.effectiveClosedNotchHeight - (isHovering ? 0 : 12))
             
-            // Center - Black fill
-            Rectangle()
-                .fill(.black)
-                .frame(width: vm.closedNotchSize.width + (isHovering ? 8 : 0))
+            // The parent draws the camera-island capsule and stem. Keep this
+            // center lane clear on physical-notch displays so the legacy full
+            // width notch rectangle cannot show through during mirror close.
+            Group {
+                if vm.notchState == .closed,
+                   shouldUseDynamicIslandCameraCutout(for: vm.screen) {
+                    Color.clear
+                } else {
+                    Rectangle().fill(.black)
+                }
+            }
+            .frame(width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen) + (isHovering ? 8 : 0))
             
             // Right side - Privacy indicators
             Color.clear

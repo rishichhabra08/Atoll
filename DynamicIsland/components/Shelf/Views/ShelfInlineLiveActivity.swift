@@ -40,8 +40,8 @@ struct ShelfInlineLiveActivity: View {
 
             // Physical notch / pill space
             Rectangle()
-                .fill(Color.black)
-                .frame(width: vm.closedNotchSize.width)
+                .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
+                .frame(width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen))
 
             // RIGHT of notch — file count in white
             Text("\(shelfState.items.count)")

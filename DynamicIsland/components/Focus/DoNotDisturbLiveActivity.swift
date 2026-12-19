@@ -44,7 +44,7 @@ struct DoNotDisturbLiveActivity: View {
                 .frame(width: iconWingWidth, height: wingHeight)
 
             Rectangle()
-                .fill(Color.black)
+                .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
                 .frame(width: centerSegmentWidth)
 
             labelWing
@@ -73,9 +73,9 @@ struct DoNotDisturbLiveActivity: View {
 
     private var currentClosedNotchWidth: CGFloat {
         if vm.notchState == .closed, vm.notchSize.width > 0 {
-            return vm.notchSize.width
+            return closedIslandCenterWidth(notchSize: vm.notchSize, screenName: vm.screen)
         }
-        return vm.closedNotchSize.width
+        return closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen)
     }
 
     private var resolvedScreen: NSScreen? {

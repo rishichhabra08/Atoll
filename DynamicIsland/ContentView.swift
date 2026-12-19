@@ -125,7 +125,7 @@ struct ContentView: View {
         if isConnectivityHUDVisible,
            let connectivitySize = NetworkConnectivityHUDMetrics.size(
                for: networkConnectivityManager.hudState,
-               closedNotchSize: vm.closedNotchSize,
+               closedNotchSize: closedIslandSize,
                effectiveClosedNotchHeight: vm.effectiveClosedNotchHeight
            ) {
             return connectivitySize
@@ -149,7 +149,7 @@ struct ContentView: View {
         if inlineSneakPeekActive {
             let inlineWidth: CGFloat = airPodsListeningModeSneakActive
                 ? InlineHUD.airPodsListeningModeWidth(
-                    closedNotchWidth: vm.closedNotchSize.width,
+                    closedNotchWidth: closedIslandBaseWidth,
                     gestureProgress: gestureProgress,
                     minimalistic: Defaults[.enableMinimalisticUI]
                 ) + notchHorizontalPadding * 2
@@ -158,7 +158,7 @@ struct ContentView: View {
         }
 
         if let size = recordingHUDLayout.size(
-            closedNotchSize: vm.closedNotchSize,
+            closedNotchSize: closedIslandSize,
             effectiveClosedNotchHeight: vm.effectiveClosedNotchHeight
         ) {
             return size
@@ -181,7 +181,7 @@ struct ContentView: View {
                 
                 let hudSize = kind.hudSize(
                     style: style,
-                    closedNotchWidth: vm.closedNotchSize.width,
+                    closedNotchWidth: closedIslandBaseWidth,
                     baseHeight: vm.effectiveClosedNotchHeight
                 )
                 return CGSize(
@@ -556,7 +556,7 @@ struct ContentView: View {
         guard isBatteryHUDVisibleOnCurrentScreen else { return nil }
         guard let kind = batteryModel.activeTemporaryHUDKind else { return nil }
 
-        if isDynamicIslandMode {
+        if isDynamicIslandMode || usesClosedCameraIslandSilhouette {
             let radius = dynamicIslandPillCornerRadiusInsets.opened
             return AnyShape(DynamicIslandPillShape(cornerRadius: radius))
         } else {
@@ -576,7 +576,7 @@ struct ContentView: View {
     private var activeClosedRecordingSurfaceShape: AnyShape? {
         guard recordingHUDDefaultExpandedOnHover else { return nil }
 
-        if isDynamicIslandMode {
+        if isDynamicIslandMode || usesClosedCameraIslandSilhouette {
             return AnyShape(DynamicIslandPillShape(cornerRadius: dynamicIslandPillCornerRadiusInsets.opened))
         }
 
@@ -636,14 +636,41 @@ struct ContentView: View {
         (vm.notchState == .open || isHovering) && Defaults[.enableShadow]
     }
 
+    private var usesClosedCameraIslandSilhouette: Bool {
+        vm.notchState == .closed
+            && shouldUseDynamicIslandCameraCutout(for: currentScreenName)
+    }
+
+    private var closedIslandSilhouette: AnyShape {
+        guard usesClosedCameraIslandSilhouette else { return resolvedClipShape }
+
+        let metrics = dynamicIslandCameraCutoutMetrics(for: vm.closedNotchSize)
+
+        return AnyShape(DynamicIslandCameraCutoutShape(
+            pillWidth: metrics.pillWidth,
+            pillHeight: metrics.pillHeight,
+            topInset: metrics.topInset,
+            stemWidth: metrics.stemWidth,
+            cutoutHeight: metrics.cutoutHeight
+        ))
+    }
+
+    private var closedIslandBaseWidth: CGFloat {
+        closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: currentScreenName)
+    }
+
+    private var closedIslandSize: CGSize {
+        CGSize(width: closedIslandBaseWidth, height: vm.closedNotchSize.height)
+    }
+
     /// The notch's opaque black surface (plus the anti-gap fill above it) with
     /// the notch shadow. Laid out in the same frame as the clipped content.
     private var notchSilhouette: some View {
-        resolvedClipShape
+        closedIslandSilhouette
             .fill(.black)
-            .padding(.top, isIslandMode ? 0 : notchTopScreenBleedAmount)
+            .padding(.top, (isIslandMode || usesClosedCameraIslandSilhouette) ? 0 : notchTopScreenBleedAmount)
             .overlay(alignment: .top) {
-                if !isIslandMode {
+                if !isIslandMode && !usesClosedCameraIslandSilhouette {
                     Rectangle()
                         .fill(.black)
                         .frame(height: notchTopScreenBleedAmount)
@@ -670,9 +697,9 @@ struct ContentView: View {
             // Keep the anti-gap fill outside the clipped notch. The window sits
             // this far above screen.maxY, so placing the spacer after clipShape
             // leaves the notch's top corners anchored to the visible screen edge.
-            .padding(.top, isIslandMode ? 0 : notchTopScreenBleedAmount)
+            .padding(.top, (isIslandMode || usesClosedCameraIslandSilhouette) ? 0 : notchTopScreenBleedAmount)
             .overlay(alignment: .top) {
-                if !isIslandMode {
+                if !isIslandMode && !usesClosedCameraIslandSilhouette {
                     Rectangle()
                         .fill(.black)
                         .frame(height: notchTopScreenBleedAmount)
@@ -1051,7 +1078,7 @@ struct ContentView: View {
     /// Width of the closed music activity's middle section, the part drawn on
     /// the notch itself (`MusicLiveActivity` uses the same figure).
     private var closedMusicCenterWidth: CGFloat {
-        max(vm.closedNotchSize.width + (isHovering ? 8 : 0), 96)
+        max(closedIslandBaseWidth + (isHovering ? 8 : 0), 96)
     }
 
     /// Whether the frontmost app's menus need measuring: only while a closed
@@ -1063,7 +1090,7 @@ struct ContentView: View {
         vm.notchState == .closed
             && !vm.hideOnClosed
             && !isIslandMode
-            && closedContentWidth > vm.closedNotchSize.width
+            && closedContentWidth > closedIslandBaseWidth
     }
 
     private func syncMenuBarTracking() {
@@ -1121,7 +1148,7 @@ struct ContentView: View {
         let padding = notchHorizontalPadding * 2
         let surfaceWidth = closedPlacementWidth + padding
         let coreWidth = closedWingsGatherable
-            ? min(surfaceWidth, max(vm.closedNotchSize.width, 96) + padding)
+            ? min(surfaceWidth, max(closedIslandBaseWidth, 96) + padding)
             : surfaceWidth
         let screenSpans = menus.spans(
             onScreen: screen.frame,
@@ -1157,7 +1184,7 @@ struct ContentView: View {
 
     /// Width of the closed content while its wings are folded away.
     private var retractedClosedContentWidth: CGFloat {
-        vm.closedNotchSize.width - 20
+        closedIslandBaseWidth - 20
     }
 
     /// Records the closed content's width for `closedActivityPlacement`.
@@ -1182,7 +1209,7 @@ struct ContentView: View {
                   if isConnectivityHUDVisible {
                       NetworkConnectivityHUD(
                           state: networkConnectivityManager.hudState,
-                          closedNotchSize: vm.closedNotchSize,
+                          closedNotchSize: closedIslandSize,
                           effectiveClosedNotchHeight: vm.effectiveClosedNotchHeight
                       )
                   } else if coordinator.firstLaunch {
@@ -1239,9 +1266,9 @@ struct ContentView: View {
                             kind: batteryModel.activeTemporaryHUDKind ?? .charging,
                             batteryLevel: displayedBatteryHUDLevel,
                             isLowPowerMode: displayedBatteryHUDUsesLowPowerMode,
-                            closedNotchWidth: vm.closedNotchSize.width + (isHovering ? 8 : 0),
+                            closedNotchWidth: closedIslandBaseWidth + (isHovering ? 8 : 0),
                             baseHeight: vm.effectiveClosedNotchHeight + (isHovering ? 8 : 0),
-                            isDynamicIslandMode: isDynamicIslandMode,
+                            isDynamicIslandMode: isDynamicIslandMode || usesClosedCameraIslandSilhouette,
                             topCornerRadius: activeCornerRadiusInsets.closed.top,
                             styleOverride: batteryModel.activeTemporaryHUDKind.map { resolvedBatteryNotificationStyle(for: $0) }
                         )
@@ -1296,7 +1323,7 @@ struct ContentView: View {
                           DynamicIslandHeader()
                               .frame(height: (Defaults[.enableMinimalisticUI] && isDynamicIslandMode) ? nil : max(24, vm.effectiveClosedNotchHeight))
                        } else {
-                           Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                           Rectangle().fill(.clear).frame(width: closedIslandBaseWidth - 20, height: vm.effectiveClosedNotchHeight)
                        }
                       
                       if isSneakPeekVisibleOnCurrentScreen {
@@ -1521,8 +1548,8 @@ struct ContentView: View {
                     .fill(.clear)
                     .frame(width: sideSize, height: sideSize)
                 Rectangle()
-                    .fill(.black)
-                    .frame(width: vm.closedNotchSize.width - 20)
+                    .fill(usesClosedCameraIslandSilhouette ? .clear : .black)
+                    .frame(width: closedIslandBaseWidth - 20)
                 IdleAnimationView()
                     .frame(width: sideSize, height: sideSize)
             }
@@ -1538,7 +1565,7 @@ struct ContentView: View {
         let wingBaseWidth = max(0, notchContentHeight + gestureProgress / 2)
         let artworkHeight = max(0, closedHeight - 12)
         let artworkSize = min(artworkHeight, wingBaseWidth)
-        let rawCenterBaseWidth = vm.closedNotchSize.width + (isHovering ? 8 : 0)
+        let rawCenterBaseWidth = closedIslandBaseWidth + (isHovering ? 8 : 0)
         let centerBaseWidth = max(rawCenterBaseWidth, 96)
         let inlineSneakPeekActive = (
             coordinator.expandingView.show &&
@@ -1616,7 +1643,7 @@ struct ContentView: View {
     @ViewBuilder
     private func musicCenterSection(width: CGFloat, height: CGFloat) -> some View {
         Rectangle()
-            .fill(.black)
+            .fill(usesClosedCameraIslandSilhouette ? .clear : .black)
             .frame(width: width, height: height)
             .overlay(
                 HStack(alignment: .top) {
@@ -1626,12 +1653,12 @@ struct ContentView: View {
                             isExplicit: musicManager.isCurrentTrackExplicit,
                             textColor: Defaults[.coloredSpectrogram] ? Color(nsColor: musicManager.avgColor) : Color.gray,
                             minDuration: 0.4,
-                            frameWidth: max(0, (width - vm.closedNotchSize.width) / 2 - 12),
+                            frameWidth: max(0, (width - closedIslandBaseWidth) / 2 - 12),
                             badgeHeight: 13
                         )
                         .padding(.leading, 8)
                         .opacity((coordinator.expandingView.show && Defaults[.enableSneakPeek] && Defaults[.sneakPeekStyles] == .inline) ? 1 : 0)
-                        Spacer(minLength: vm.closedNotchSize.width)
+                        Spacer(minLength: closedIslandBaseWidth)
                         Text(musicManager.artistName)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -1643,11 +1670,11 @@ struct ContentView: View {
                             .constant(timerManager.timerName),
                             textColor: timerManager.timerColor,
                             minDuration: 0.4,
-                            frameWidth: max(0, (width - vm.closedNotchSize.width) / 2 - 12)
+                            frameWidth: max(0, (width - closedIslandBaseWidth) / 2 - 12)
                         )
                         .padding(.leading, 8)
                         .opacity((coordinator.expandingView.show && Defaults[.enableSneakPeek] && Defaults[.sneakPeekStyles] == .inline) ? 1 : 0)
-                        Spacer(minLength: vm.closedNotchSize.width)
+                        Spacer(minLength: closedIslandBaseWidth)
                         Text(timerManager.formattedRemainingTime())
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -2177,7 +2204,7 @@ struct ContentView: View {
         let outerHeight = notchHeight
         let contentHeight = max(0, notchHeight - (isHovering ? 0 : 12))
         let leadingWidth = max(contentHeight, 44)
-        let centerWidth: CGFloat = max(vm.closedNotchSize.width + (isHovering ? 8 : 0), 96)
+        let centerWidth: CGFloat = max(closedIslandBaseWidth + (isHovering ? 8 : 0), 96)
         let trailingWidth = ExtensionLayoutMetrics.trailingWidth(
             for: payload,
             baseWidth: leadingWidth,
@@ -2690,6 +2717,12 @@ struct ContentView: View {
         let height = max(closedHeight, recordingSize?.height ?? 0) + 6
             + PinnedLyricsView.reservedHeight(isEligible: pinnedLyricsVisible,
                 availability: musicManager.lyricsAvailability, context: pinnedLyricContext)
+        // The rendered capsule is inset from the screen edge, but its hover
+        // target deliberately remains anchored to the old physical-notch edge.
+        // This keeps moving the pointer to the top edge able to open the island.
+        let cameraIslandHoverInset = usesClosedCameraIslandSilhouette
+            ? dynamicIslandCameraCutoutMetrics(for: vm.closedNotchSize).topInset
+            : 0
         // The live activity's wings (album art, waveform, HUD text) reach well
         // past the physical notch. Measuring only the notch made a pointer
         // resting on a wing count as outside: the hover poll and the retained
@@ -2702,7 +2735,7 @@ struct ContentView: View {
         // Gathered wings move the whole surface to one side (see
         // `closedSurfaceOffset`); the hit area moves with it.
         let minX = screen.frame.midX + closedSurfaceOffset - width / 2
-        let minY = screen.frame.maxY - height
+        let minY = screen.frame.maxY - height - cameraIslandHoverInset
 
         return location.x >= minX && location.x <= minX + width
             && location.y >= minY && location.y <= screen.frame.maxY
@@ -3183,7 +3216,7 @@ struct ContentView: View {
     private func currentMusicControlWindowMetrics() -> MusicControlWindowMetrics {
         MusicControlWindowMetrics(
             notchHeight: max(vm.closedNotchSize.height, vm.effectiveClosedNotchHeight),
-            notchWidth: vm.closedNotchSize.width + (isHovering ? 8 : 0),
+            notchWidth: closedIslandBaseWidth + (isHovering ? 8 : 0),
             rightWingWidth: max(0, vm.effectiveClosedNotchHeight - (isHovering ? 0 : 12) + gestureProgress / 2),
             cornerRadius: activeCornerRadiusInsets.closed.bottom,
             spacing: 36,
@@ -3192,7 +3225,7 @@ struct ContentView: View {
     }
 
     private func syncMusicControlWindow(forceRefresh: Bool = false) {
-        let notchAvailable = vm.effectiveClosedNotchHeight > 0 && vm.closedNotchSize.width > 0
+        let notchAvailable = vm.effectiveClosedNotchHeight > 0 && closedIslandBaseWidth > 0
         let targetVisible = shouldShowMusicControlWindow() && notchAvailable
 
         if targetVisible {

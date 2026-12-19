@@ -36,6 +36,38 @@ struct DynamicIslandPillShape: Shape {
     }
 }
 
+/// The closed camera cutout used on notched displays: a compact capsule joined
+/// to a narrow stem that reaches the display edge. The shape is intentionally
+/// separate from the content clip so expanded content can keep using the
+/// regular notch/pill clipping rules.
+struct DynamicIslandCameraCutoutShape: Shape {
+    var pillWidth: CGFloat
+    var pillHeight: CGFloat
+    var topInset: CGFloat
+    var stemWidth: CGFloat
+    var cutoutHeight: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let height = min(max(pillHeight, 1), max(rect.height - topInset, 1))
+        let width = min(max(pillWidth, height), rect.width)
+        let x = rect.midX - width / 2
+        let pill = CGRect(x: x, y: rect.minY + topInset, width: width, height: height)
+        let stem = min(max(stemWidth, 1), width)
+        let stemBottom = min(rect.maxY, rect.minY + max(cutoutHeight, topInset + height))
+        let stemRect = CGRect(
+            x: rect.midX - stem / 2,
+            y: pill.midY,
+            width: stem,
+            height: max(0, stemBottom - pill.midY)
+        )
+
+        var path = Path()
+        path.addRoundedRect(in: pill, cornerSize: CGSize(width: height / 2, height: height / 2), style: .continuous)
+        path.addRect(stemRect)
+        return path
+    }
+}
+
 #Preview {
     VStack(spacing: 20) {
         DynamicIslandPillShape(cornerRadius: 16)

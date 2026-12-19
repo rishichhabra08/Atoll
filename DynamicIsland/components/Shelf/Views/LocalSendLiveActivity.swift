@@ -78,9 +78,9 @@ struct LocalSendLiveActivity: View {
             
             // Center: closed notch body (slightly wider during transfers)
             Rectangle()
-                .fill(.black)
+                .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
                 .frame(
-                    width: vm.closedNotchSize.width
+                    width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen)
                         + (isHovering ? 8 : 0)
                         + (isActive ? 40 : 0)
                 )

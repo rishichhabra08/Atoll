@@ -456,6 +456,19 @@ func shouldUseDynamicIslandMode(for screenName: String?) -> Bool {
     return screen.safeAreaInsets.top <= 0
 }
 
+/// Whether this display has a physical notch that should use the camera
+/// capsule-and-stem silhouette. This changes the closed black surface without
+/// switching the content layout into external-display mode.
+func shouldUseDynamicIslandCameraCutout(for screenName: String?) -> Bool {
+    let screen: NSScreen?
+    if let screenName {
+        screen = NSScreen.screen(named: screenName)
+    } else {
+        screen = NSScreen.main
+    }
+    return (screen?.safeAreaInsets.top ?? 0) > 0
+}
+
 /// Corner radius insets for the Dynamic Island pill shape.
 /// - closed: half the closed notch height for a true capsule look
 /// - opened: generous radius for smooth expanded pill
@@ -477,6 +490,36 @@ func notchTopScreenBleed(for screenName: String?) -> CGFloat {
 /// Adjustable in General settings ("Island top margin"); 6 pt by default.
 var dynamicIslandTopOffset: CGFloat {
     max(0, Defaults[.dynamicIslandTopMargin])
+}
+
+struct DynamicIslandCameraCutoutMetrics {
+    let pillWidth: CGFloat
+    let pillHeight: CGFloat
+    let topInset: CGFloat
+    let stemWidth: CGFloat
+    let cutoutHeight: CGFloat
+}
+
+func dynamicIslandCameraCutoutMetrics(for notchSize: CGSize) -> DynamicIslandCameraCutoutMetrics {
+    let height = max(notchSize.height, 0)
+    let topInset = min(max(dynamicIslandTopOffset * 2, 12), height * 0.3)
+    let pillHeight = min(max(height * 0.65, 24), 34)
+    let pillWidth = min(notchSize.width * 0.72, max(110, pillHeight * 3.2))
+    return DynamicIslandCameraCutoutMetrics(
+        pillWidth: pillWidth,
+        pillHeight: pillHeight,
+        topInset: topInset,
+        stemWidth: max(8, pillHeight * 0.28),
+        cutoutHeight: topInset + height
+    )
+}
+
+/// Center width used by closed live activities. On physical-notch displays,
+/// their center aligns to the new camera capsule; the full hardware-notch size
+/// remains available for hit testing and screen geometry.
+func closedIslandCenterWidth(notchSize: CGSize, screenName: String?) -> CGFloat {
+    guard shouldUseDynamicIslandCameraCutout(for: screenName) else { return notchSize.width }
+    return dynamicIslandCameraCutoutMetrics(for: notchSize).pillWidth
 }
 
 /// Extra horizontal padding applied OUTSIDE the pill clip shape in Dynamic

@@ -82,8 +82,8 @@ struct LockScreenLiveActivity: View {
             
             // Center - Black fill
             Rectangle()
-                .fill(.black)
-                .frame(width: vm.closedNotchSize.width + (isHovering ? 8 : 0))
+                .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
+                .frame(width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen) + (isHovering ? 8 : 0))
             
             // Right - Optional fingerprint confirmation. It shares the lock
             // progress so its success effect starts at the unlock threshold.

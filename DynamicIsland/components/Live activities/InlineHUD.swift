@@ -328,8 +328,8 @@ struct InlineHUD: View {
             .frame(width: infoWidth, height: vm.notchSize.height - (hoverAnimation ? 0 : 12), alignment: .leading)
             
             Rectangle()
-                .fill(.black)
-                .frame(width: vm.closedNotchSize.width - 20)
+                .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
+                .frame(width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen) - 20)
             
             HStack {
                 if (type == .mic) {

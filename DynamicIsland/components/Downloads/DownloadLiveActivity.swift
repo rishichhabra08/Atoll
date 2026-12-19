@@ -93,9 +93,9 @@ struct DownloadLiveActivity: View {
             
             // Center: closed notch body (slightly wider during downloads)
             Rectangle()
-                .fill(.black)
+                .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
                 .frame(
-                    width: vm.closedNotchSize.width
+                    width: closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen)
                         + (isHovering ? 8 : 0)
                         + (downloadManager.isDownloading ? 40 : 0)
                         + speedAllowance

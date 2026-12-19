@@ -203,7 +203,7 @@ struct TimerLiveActivity: View {
     }
 
     private var middleSectionWidth: CGFloat {
-        vm.closedNotchSize.width + (isHovering ? 8 : 0)
+        closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen) + (isHovering ? 8 : 0)
     }
 
     private var adjustedNotchHeight: CGFloat {
@@ -317,7 +317,7 @@ struct TimerLiveActivity: View {
     @ViewBuilder
     private func middleSectionView() -> some View {
         Rectangle()
-            .fill(.black)
+            .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
             .frame(width: middleSectionWidth, height: notchContentHeight)
     }
 
@@ -382,7 +382,7 @@ struct TimerLiveActivity: View {
         let barWidth = shouldDisplayLabel ? resolvedTextWidth : availableWidth
 
         return Rectangle()
-            .fill(.black)
+            .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
             .frame(width: infoWidth, height: notchContentHeight)
             .overlay(alignment: .leading) {
                 VStack(alignment: .leading, spacing: showsBarHere ? 4 : 0) {

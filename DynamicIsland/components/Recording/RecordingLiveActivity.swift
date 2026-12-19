@@ -45,7 +45,7 @@ struct RecordingLiveActivity: View {
                         .frame(width: leadingWidth, height: rowHeight)
 
                     Rectangle()
-                        .fill(.black)
+                        .fill(vm.notchState == .closed && shouldUseDynamicIslandCameraCutout(for: vm.screen) ? .clear : .black)
                         .frame(width: centerWidth, height: vm.effectiveClosedNotchHeight)
 
                     trailingStatus
@@ -86,7 +86,7 @@ struct RecordingLiveActivity: View {
     }
 
     private var hudWidth: CGFloat {
-        vm.closedNotchSize.width + presentation.extraWidth
+        closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen) + presentation.extraWidth
     }
 
     private var hudHeight: CGFloat {
@@ -94,7 +94,7 @@ struct RecordingLiveActivity: View {
     }
 
     private var centerWidth: CGFloat {
-        vm.closedNotchSize.width + (hoverAnimation ? 8 : 0)
+        closedIslandCenterWidth(notchSize: vm.closedNotchSize, screenName: vm.screen) + (hoverAnimation ? 8 : 0)
     }
 
     private var rowHeight: CGFloat {
