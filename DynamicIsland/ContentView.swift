@@ -616,6 +616,9 @@ struct ContentView: View {
                 )
             )
         }
+        if usesClosedCameraIslandSilhouette, closedIslandPillActivityIsVisible {
+            return AnyShape(DynamicIslandPillShape(cornerRadius: dynamicIslandPillCornerRadiusInsets.opened))
+        }
         if let activeClosedRecordingSurfaceShape {
             return activeClosedRecordingSurfaceShape
         }
@@ -641,17 +644,54 @@ struct ContentView: View {
             && shouldUseDynamicIslandCameraCutout(for: currentScreenName)
     }
 
+    /// Activity state is the source of truth here. Measured content width can
+    /// lag the view transition, leaving the camera stem visible under a live
+    /// activity even though its wings have already appeared.
+    private var closedIslandPillActivityIsVisible: Bool {
+        guard usesClosedCameraIslandSilhouette, !vm.hideOnClosed else { return false }
+        return lockScreenManager.isLocked
+            || closedMusicPairingEligible(hasActiveMusicSnapshot: hasActiveMusicSnapshotForClosedPairing)
+            || (timerManager.isTimerActive && coordinator.timerLiveActivityEnabled)
+            || (reminderManager.isActive && enableReminderLiveActivity)
+            || (recordingManager.isRecording && Defaults[.enableScreenRecordingDetection] && Defaults[.showRecordingIndicator])
+            || (downloadManager.isDownloading && Defaults[.enableDownloadListener])
+            || localSendLiveActivityActive
+            || (privacyManager.hasAnyIndicator && (Defaults[.enableCameraDetection] || Defaults[.enableMicrophoneDetection]))
+            || (isSneakPeekVisibleOnCurrentScreen && Defaults[.inlineHUD])
+            || (isBatteryHUDVisibleOnCurrentScreen && Defaults[.showPowerStatusNotifications])
+    }
+
     private var closedIslandSilhouette: AnyShape {
         guard usesClosedCameraIslandSilhouette else { return resolvedClipShape }
 
         let metrics = dynamicIslandCameraCutoutMetrics(for: vm.closedNotchSize)
+        let activityContentWidth = closedActivityPlacement == .retracted
+            ? retractedClosedContentWidth
+            : closedContentWidth
+        let hasExpandedActivity = closedIslandPillActivityIsVisible
+        // Keep the active capsule flush with the visible screen edge and spanning
+        // the full closed notch height so it matches `resolvedClipShape` and
+        // covers the physical camera notch with vertically centered content.
+        // The camera stem belongs only to the idle camera-cutout treatment.
+        let activeTopInset: CGFloat = hasExpandedActivity ? 0 : metrics.topInset
+        let activePillHeight: CGFloat = hasExpandedActivity
+            ? max(vm.effectiveClosedNotchHeight + (isHovering ? 8 : 0), 32)
+            : metrics.pillHeight
+        let activeIslandWidth = max(
+            metrics.pillWidth,
+            activityContentWidth + notchHorizontalPadding * 2,
+            lockScreenManager.isLocked
+                ? metrics.pillWidth + max(vm.effectiveClosedNotchHeight - 12, 0) * 2
+                : 0
+        )
 
         return AnyShape(DynamicIslandCameraCutoutShape(
-            pillWidth: metrics.pillWidth,
-            pillHeight: metrics.pillHeight,
-            topInset: metrics.topInset,
+            pillWidth: activeIslandWidth,
+            pillHeight: activePillHeight,
+            topInset: activeTopInset,
             stemWidth: metrics.stemWidth,
-            cutoutHeight: metrics.cutoutHeight
+            cutoutHeight: metrics.cutoutHeight,
+            showsStem: !hasExpandedActivity
         ))
     }
 
@@ -668,7 +708,7 @@ struct ContentView: View {
     private var notchSilhouette: some View {
         closedIslandSilhouette
             .fill(.black)
-            .padding(.top, (isIslandMode || usesClosedCameraIslandSilhouette) ? 0 : notchTopScreenBleedAmount)
+            .padding(.top, isIslandMode ? 0 : notchTopScreenBleedAmount)
             .overlay(alignment: .top) {
                 if !isIslandMode && !usesClosedCameraIslandSilhouette {
                     Rectangle()
@@ -697,7 +737,7 @@ struct ContentView: View {
             // Keep the anti-gap fill outside the clipped notch. The window sits
             // this far above screen.maxY, so placing the spacer after clipShape
             // leaves the notch's top corners anchored to the visible screen edge.
-            .padding(.top, (isIslandMode || usesClosedCameraIslandSilhouette) ? 0 : notchTopScreenBleedAmount)
+            .padding(.top, isIslandMode ? 0 : notchTopScreenBleedAmount)
             .overlay(alignment: .top) {
                 if !isIslandMode && !usesClosedCameraIslandSilhouette {
                     Rectangle()

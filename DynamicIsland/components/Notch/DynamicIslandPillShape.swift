@@ -46,12 +46,17 @@ struct DynamicIslandCameraCutoutShape: Shape {
     var topInset: CGFloat
     var stemWidth: CGFloat
     var cutoutHeight: CGFloat
+    var showsStem: Bool = true
 
     func path(in rect: CGRect) -> Path {
         let height = min(max(pillHeight, 1), max(rect.height - topInset, 1))
         let width = min(max(pillWidth, height), rect.width)
         let x = rect.midX - width / 2
         let pill = CGRect(x: x, y: rect.minY + topInset, width: width, height: height)
+        guard showsStem else {
+            return Path(roundedRect: pill, cornerRadius: height / 2, style: .continuous)
+        }
+
         let stem = min(max(stemWidth, 1), width)
         let stemBottom = min(rect.maxY, rect.minY + max(cutoutHeight, topInset + height))
         let stemRect = CGRect(

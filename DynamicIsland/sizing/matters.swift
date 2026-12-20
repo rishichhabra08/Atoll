@@ -80,6 +80,11 @@ enum HomeWidgetsLayout {
 
     /// Width of the square mirror preview beside the player and the calendar
     static let mirrorWidth: CGFloat = 130
+
+    /// Width reserved for the standalone month grid and event panes combined.
+    static let standaloneMonthCalendarWidth: CGFloat = 610
+    /// Compact mirror column beside a standalone month calendar.
+    static let standaloneMonthMirrorWidth: CGFloat = 130
 }
 
 /// Whether the music player, the compact calendar and the mirror are all on the home view.
@@ -93,6 +98,14 @@ func homeWidgetsShareHomeView() -> Bool {
         && (!Defaults[.autoHideInactiveNotchMediaPlayer] || MusicManager.shared.hasActiveSession)
 }
 
+func standaloneMonthCalendarAndMirrorShareHomeView() -> Bool {
+    standaloneCalendarActive()
+        && Defaults[.showCalendarDatePicker]
+        && Defaults[.calendarViewMode] == .month
+        && Defaults[.showMirror]
+        && WebcamManager.shared.cameraAvailable
+}
+
 /// Width the open notch needs for the home view's columns, or 0 when the
 /// configured width always suffices.
 func homeContentRequiredNotchWidth() -> CGFloat {
@@ -103,7 +116,13 @@ func homeContentRequiredNotchWidth() -> CGFloat {
             + SideLyricsLayout.hStackSpacing * 2
             + SideLyricsLayout.combinedInset
         : 0
-    return max(sideLyricsRequiredNotchWidth(), widgetsWidth)
+    let standaloneCalendarAndMirrorWidth = standaloneMonthCalendarAndMirrorShareHomeView()
+        ? HomeWidgetsLayout.standaloneMonthCalendarWidth
+            + HomeWidgetsLayout.standaloneMonthMirrorWidth
+            + SideLyricsLayout.hStackSpacing
+            + 16 // NotchHomeView's 8pt horizontal padding on each side.
+        : 0
+    return max(sideLyricsRequiredNotchWidth(), widgetsWidth, standaloneCalendarAndMirrorWidth)
 }
 
 var openNotchSize: CGSize {

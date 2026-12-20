@@ -48,6 +48,11 @@ class LockScreenLiveActivityWindowManager {
         return shouldUseDynamicIslandMode(for: screen.localizedName)
     }
 
+    private func usesCameraCutoutForScreen(_ screen: NSScreen?) -> Bool {
+        guard let screen else { return false }
+        return shouldUseDynamicIslandCameraCutout(for: screen.localizedName)
+    }
+
     private init() {
         registerScreenChangeObservers()
     }
@@ -76,14 +81,15 @@ class LockScreenLiveActivityWindowManager {
         )
     }
 
-    private func windowSize(for notchSize: CGSize) -> CGSize {
-        let indicatorWidth = max(0, notchSize.height - 12)
-        let horizontalPadding = isDynamicIslandMode ? 8 : cornerRadiusInsets.closed.bottom
-        let topOffset: CGFloat = isDynamicIslandMode ? dynamicIslandTopOffset : 0
+    private func windowSize(for notchSize: CGSize, on screen: NSScreen) -> CGSize {
+        let layout = LockScreenLiveActivityOverlay.layout(
+            for: notchSize,
+            isDynamicIslandMode: isDynamicIslandModeForScreen(screen),
+            usesCameraCutout: usesCameraCutoutForScreen(screen),
+            screenName: screen.localizedName
+        )
 
-        let totalWidth = notchSize.width + (indicatorWidth * 2) + (horizontalPadding * 2)
-
-        return CGSize(width: totalWidth, height: notchSize.height + topOffset)
+        return CGSize(width: layout.totalWidth, height: notchSize.height + layout.topOffset)
     }
 
     private func frame(for windowSize: CGSize, on screen: NSScreen) -> NSRect {
@@ -179,7 +185,9 @@ class LockScreenLiveActivityWindowManager {
         guard let context = lockContext() else { return }
 
         let notchSize = snappedNotchSize(context.notchSize)
-        let windowSize = windowSize(for: notchSize)
+        let dynamicIslandMode = isDynamicIslandModeForScreen(context.screen)
+        let usesCameraCutout = usesCameraCutoutForScreen(context.screen)
+        let windowSize = windowSize(for: notchSize, on: context.screen)
         let targetFrame = frame(for: windowSize, on: context.screen)
         if window.frame != targetFrame {
             window.setFrame(targetFrame, display: true)
@@ -187,7 +195,14 @@ class LockScreenLiveActivityWindowManager {
 
         if let hostingView {
             hostingView.frame = CGRect(origin: .zero, size: window.frame.size)
-            hostingView.rootView = LockScreenLiveActivityOverlay(model: overlayModel, animator: overlayAnimator, notchSize: notchSize, isDynamicIslandMode: isDynamicIslandMode)
+            hostingView.rootView = LockScreenLiveActivityOverlay(
+                model: overlayModel,
+                animator: overlayAnimator,
+                notchSize: notchSize,
+                isDynamicIslandMode: dynamicIslandMode,
+                usesCameraCutout: usesCameraCutout,
+                screenName: context.screen.localizedName
+            )
         }
 
         currentNotchSize = context.notchSize
@@ -202,12 +217,21 @@ class LockScreenLiveActivityWindowManager {
         }
 
         let notchSize = snappedNotchSize(notchSize)
-        let windowSize = windowSize(for: notchSize)
+        let dynamicIslandMode = isDynamicIslandModeForScreen(screen)
+        let usesCameraCutout = usesCameraCutoutForScreen(screen)
+        let windowSize = windowSize(for: notchSize, on: screen)
         let window = ensureWindow(windowSize: windowSize, screen: screen)
         let targetFrame = frame(for: windowSize, on: screen)
         window.setFrame(targetFrame, display: true)
 
-        let overlayView = LockScreenLiveActivityOverlay(model: overlayModel, animator: overlayAnimator, notchSize: notchSize, isDynamicIslandMode: isDynamicIslandMode)
+        let overlayView = LockScreenLiveActivityOverlay(
+            model: overlayModel,
+            animator: overlayAnimator,
+            notchSize: notchSize,
+            isDynamicIslandMode: dynamicIslandMode,
+            usesCameraCutout: usesCameraCutout,
+            screenName: screen.localizedName
+        )
 
         // Sized from the window's own frame rather than the requested one: if
         // AppKit adjusted it, the content view has to follow, or the difference
@@ -245,7 +269,12 @@ class LockScreenLiveActivityWindowManager {
         hideTask?.cancel()
         guard let context = lockContext() else { return }
 
-        let collapsedScale = LockScreenLiveActivityOverlay.collapsedScale(for: context.notchSize, isDynamicIslandMode: isDynamicIslandMode)
+        let collapsedScale = LockScreenLiveActivityOverlay.collapsedScale(
+            for: context.notchSize,
+            isDynamicIslandMode: isDynamicIslandModeForScreen(context.screen),
+            usesCameraCutout: usesCameraCutoutForScreen(context.screen),
+            screenName: context.screen.localizedName
+        )
 
         overlayAnimator.update(isLocked: true)
         overlayModel.scale = collapsedScale

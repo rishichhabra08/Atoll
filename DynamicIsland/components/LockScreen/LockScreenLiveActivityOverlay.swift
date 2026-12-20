@@ -28,25 +28,49 @@ struct LockScreenLiveActivityOverlay: View {
 	@ObservedObject var animator: LockIconAnimator
 	let notchSize: CGSize
 	var isDynamicIslandMode: Bool = false
+	var usesCameraCutout: Bool = false
+	var screenName: String? = nil
+
+	private var layout: OverlayLayout {
+		Self.layout(
+			for: notchSize,
+			isDynamicIslandMode: isDynamicIslandMode,
+			usesCameraCutout: usesCameraCutout,
+			screenName: screenName
+		)
+	}
 
 	private var indicatorSize: CGFloat {
-		max(0, notchSize.height - 12)
+		layout.indicatorSize
 	}
 
 	private var horizontalPadding: CGFloat {
-		isDynamicIslandMode ? 8 : cornerRadiusInsets.closed.bottom
+		layout.horizontalPadding
+	}
+
+	private var centerWidth: CGFloat {
+		layout.centerWidth
 	}
 
 	private var totalWidth: CGFloat {
-		notchSize.width + (indicatorSize * 2) + (horizontalPadding * 2)
+		layout.totalWidth
+	}
+
+	private var usesPillShape: Bool {
+		layout.usesPillShape
 	}
 
 	private var collapsedScale: CGFloat {
-		Self.collapsedScale(for: notchSize)
+		Self.collapsedScale(
+			for: notchSize,
+			isDynamicIslandMode: isDynamicIslandMode,
+			usesCameraCutout: usesCameraCutout,
+			screenName: screenName
+		)
 	}
 
 	private var topOffset: CGFloat {
-		isDynamicIslandMode ? dynamicIslandTopOffset : 0
+		layout.topOffset
 	}
 
     @State private var isHovering: Bool = false
@@ -62,7 +86,7 @@ struct LockScreenLiveActivityOverlay: View {
 
 			Rectangle()
 				.fill(.black)
-				.frame(width: notchSize.width, height: notchSize.height)
+				.frame(width: centerWidth, height: notchSize.height)
 
 			Color.clear
 				.overlay(alignment: .trailing) {
@@ -71,11 +95,11 @@ struct LockScreenLiveActivityOverlay: View {
 				}
 				.frame(width: indicatorSize, height: notchSize.height)
 		}
-		.frame(width: notchSize.width + (indicatorSize * 2), height: notchSize.height)
+		.frame(width: centerWidth + (indicatorSize * 2), height: notchSize.height)
 		.padding(.horizontal, horizontalPadding)
 		.background(Color.black)
 		.clipShape(
-			isDynamicIslandMode
+			usesPillShape
 				? AnyShape(DynamicIslandPillShape(
 					cornerRadius: max(notchSize.height / 2, dynamicIslandPillCornerRadiusInsets.closed.standard)
 				  ))
@@ -102,11 +126,59 @@ struct LockScreenLiveActivityOverlay: View {
 }
 
 extension LockScreenLiveActivityOverlay {
-	static func collapsedScale(for notchSize: CGSize, isDynamicIslandMode: Bool = false) -> CGFloat {
+	struct OverlayLayout {
+		let indicatorSize: CGFloat
+		let horizontalPadding: CGFloat
+		let centerWidth: CGFloat
+		let totalWidth: CGFloat
+		let topOffset: CGFloat
+		let usesPillShape: Bool
+	}
+
+	static func layout(
+		for notchSize: CGSize,
+		isDynamicIslandMode: Bool = false,
+		usesCameraCutout: Bool = false,
+		screenName: String? = nil
+	) -> OverlayLayout {
+		let usesPillShape = isDynamicIslandMode || usesCameraCutout
 		let indicatorSize = max(0, notchSize.height - 12)
-		let horizontalPadding = isDynamicIslandMode ? 8.0 : cornerRadiusInsets.closed.bottom
-		let totalWidth = notchSize.width + (indicatorSize * 2) + (horizontalPadding * 2)
-		guard totalWidth > 0 else { return 1 }
-		return notchSize.width / totalWidth
+		let horizontalPadding: CGFloat = usesPillShape ? 8 : cornerRadiusInsets.closed.bottom
+		let baseCenterWidth: CGFloat = usesCameraCutout
+			? closedIslandCenterWidth(notchSize: notchSize, screenName: screenName)
+			: notchSize.width
+		// Keep the pill at least as wide as the physical notch so the hardware
+		// edges never peek out on either side.
+		let minCenterForHardwareNotch = usesCameraCutout
+			? max(0, notchSize.width - (indicatorSize * 2) - (horizontalPadding * 2))
+			: 0
+		let centerWidth = max(baseCenterWidth, minCenterForHardwareNotch)
+		let totalWidth = centerWidth + (indicatorSize * 2) + (horizontalPadding * 2)
+		let topOffset: CGFloat = isDynamicIslandMode ? dynamicIslandTopOffset : 0
+
+		return OverlayLayout(
+			indicatorSize: indicatorSize,
+			horizontalPadding: horizontalPadding,
+			centerWidth: centerWidth,
+			totalWidth: totalWidth,
+			topOffset: topOffset,
+			usesPillShape: usesPillShape
+		)
+	}
+
+	static func collapsedScale(
+		for notchSize: CGSize,
+		isDynamicIslandMode: Bool = false,
+		usesCameraCutout: Bool = false,
+		screenName: String? = nil
+	) -> CGFloat {
+		let layout = layout(
+			for: notchSize,
+			isDynamicIslandMode: isDynamicIslandMode,
+			usesCameraCutout: usesCameraCutout,
+			screenName: screenName
+		)
+		guard layout.totalWidth > 0 else { return 1 }
+		return min(1, notchSize.width / layout.totalWidth)
 	}
 }

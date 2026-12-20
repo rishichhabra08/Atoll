@@ -919,6 +919,8 @@ struct NotchHomeView: View {
     @Default(.autoHideInactiveNotchMediaPlayer) private var autoHideInactiveNotchMediaPlayer
     @Default(.showCalendar) private var showCalendar
     @Default(.showCalendarBesideMusicPlayer) private var showCalendarBesideMusicPlayer
+    @Default(.calendarViewMode) private var calendarViewMode
+    @Default(.showCalendarDatePicker) private var showCalendarDatePicker
     @Default(.enableLyrics) private var enableLyrics
     @Default(.lyricsPanelWidth) private var lyricsPanelWidth
     @Default(.lyricsPanelOffset) private var lyricsPanelOffset
@@ -1010,9 +1012,11 @@ struct NotchHomeView: View {
                     }
 
                     if mirrorIsVisible {
-                        if sharesRowWithPlayerAndMirror {
+                        if sharesRowWithPlayerAndMirror || standaloneMonthCalendarNeedsCompactMirror {
                             cameraPreview
-                                .frame(width: HomeWidgetsLayout.mirrorWidth)
+                                .frame(width: sharesRowWithPlayerAndMirror
+                                    ? HomeWidgetsLayout.mirrorWidth
+                                    : HomeWidgetsLayout.standaloneMonthMirrorWidth)
                         } else {
                             cameraPreview
                         }
@@ -1051,7 +1055,18 @@ struct NotchHomeView: View {
     }
 
     private var mirrorIsVisible: Bool {
-        Defaults[.showMirror] && webcamManager.cameraAvailable && vm.notchState == .open
+        Defaults[.showMirror]
+            && webcamManager.cameraAvailable
+            && vm.notchState == .open
+    }
+
+    /// Keep the mirror visible beside the standalone month grid, but reserve a
+    /// compact column so it cannot squeeze the calendar panes.
+    private var standaloneMonthCalendarNeedsCompactMirror: Bool {
+        !shouldShowMusicPlayer
+            && showCalendar
+            && showCalendarDatePicker
+            && calendarViewMode == .month
     }
 
     private var cameraPreview: some View {
